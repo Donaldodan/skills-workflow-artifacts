@@ -1,33 +1,38 @@
-<div align="center">
+# Passing a single build between GitHub Actions workflows
 
-# 🎉 Congratulations Donaldodan! 🎉
+A release job needs to identify exactly which build it is promoting. This GitHub Skills exercise uses OctoMatch, a React/Vite memory game, to show how a job can download an artifact from the exact workflow run that produced it. It also publishes reports from two different test suites.
 
-<img src="https://octodex.github.com/images/welcometocat.png" height="200px" />
+~~~mermaid
+flowchart LR
+    SOURCE[Push to main] --> BUILD[Vite build]
+    BUILD --> ART[octomatch artifact]
+    ART --> DEV[Dev job lists files]
+    BUILD -->|successful workflow completion| PROD[Prod environment job]
+    ART -->|download by originating run ID| PROD
+    SOURCE --> TESTS[Vitest and Playwright]
+    TESTS --> REPORTS[Coverage and browser reports]
+~~~
 
-### 🌟 You've successfully completed the exercise! 🌟
+The build workflow uploads `dist` as `octomatch`. Its dev job downloads that artifact into `website`. After the build workflow succeeds, a separate workflow downloads the same name with the triggering run's ID. Both delivery jobs list the files on their runner. The prod environment is named in YAML. Required reviewers depend on settings outside the workflow. [Build workflow](.github/workflows/build-deploy.yml) · [Cross-run download](.github/workflows/deploy-prod.yml)
 
-## 🚀 Share Your Success!
+## Run the application and checks
 
-**Show off your new skills and inspire others!**
+Use Node.js 24 and npm from the repository root. Start the development server with `npm run dev` after installing the locked dependencies. To reproduce the checks:
 
-<a href="https://twitter.com/intent/tweet?text=I%20just%20completed%20the%20%22Work%20with%20Workflow%20Artifacts%22%20GitHub%20Skills%20hands-on%20exercise!%20%F0%9F%8E%89%0A%0Ahttps%3A%2F%2Fgithub.com%2FDonaldodan%2Fskills-workflow-artifacts%0A%0A%23GitHubSkills%20%23OpenSource%20%23GitHubLearn" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.shields.io/badge/Share%20on%20X-1da1f2?style=for-the-badge&logo=x&logoColor=white" alt="Share on X" />
-</a>
-<a href="https://bsky.app/intent/compose?text=I%20just%20completed%20the%20%22Work%20with%20Workflow%20Artifacts%22%20GitHub%20Skills%20hands-on%20exercise!%20%F0%9F%8E%89%0A%0Ahttps%3A%2F%2Fgithub.com%2FDonaldodan%2Fskills-workflow-artifacts%0A%0A%23GitHubSkills%20%23OpenSource%20%23GitHubLearn" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.shields.io/badge/Share%20on%20Bluesky-0085ff?style=for-the-badge&logo=bluesky&logoColor=white" alt="Share on Bluesky" />
-</a>
-<a href="https://www.linkedin.com/feed/?shareActive=true&text=I%20just%20completed%20the%20%22Work%20with%20Workflow%20Artifacts%22%20GitHub%20Skills%20hands-on%20exercise!%20%F0%9F%8E%89%0A%0Ahttps%3A%2F%2Fgithub.com%2FDonaldodan%2Fskills-workflow-artifacts%0A%0A%23GitHubSkills%20%23OpenSource%20%23GitHubLearn" target="_blank" rel="noopener noreferrer">
-  <img src="https://img.shields.io/badge/Share%20on%20LinkedIn-0077b5?style=for-the-badge&logo=linkedin&logoColor=white" alt="Share on LinkedIn" />
-</a>
+~~~sh
+npm ci
+npm run test:coverage
+npx playwright install chromium
+npm run test:e2e
+npm run build
+~~~
 
-### 🎯 What's Next?
+On a Linux runner that lacks browser libraries, the workflow installs Chromium with `--with-deps`. Vitest writes coverage under `coverage/`. Playwright starts Vite, exercises the game in Chromium and produces an HTML report. Example checks include the initial 16-card board and the move counter after a pair of flips. [Test workflow](.github/workflows/tests.yml) · [Browser tests](e2e/game.spec.js)
 
-**Keep the momentum going!**
+## Results and operating limits
 
-[![](https://img.shields.io/badge/Return%20to%20Exercise-%E2%86%92-1f883d?style=for-the-badge&logo=github&labelColor=197935)](https://github.com/Donaldodan/skills-workflow-artifacts/issues/1)
-[![GitHub Skills](https://img.shields.io/badge/Explore%20GitHub%20Skills-000000?style=for-the-badge&logo=github&logoColor=white)](https://learn.github.com/skills)
+The recorded test run succeeded. A separate build completed and its downstream prod workflow also reported success. These results demonstrate report generation and artifact transfer. Neither deploy step publishes to a hosting service. Test and build workflows run independently, so a failed test does not automatically block artifact promotion. [Tests](https://github.com/Donaldodan/skills-workflow-artifacts/actions/runs/43700420466) · [Build](https://github.com/Donaldodan/skills-workflow-artifacts/actions/runs/43700664705) · [Downstream run](https://github.com/Donaldodan/skills-workflow-artifacts/actions/runs/43700698718)
 
-*There's no better way to learn than building things!* 🚀
+If a download fails, compare its name with the upload, verify the triggering run ID and check artifact retention. The prod token requests Actions read access. A rerun against an expired artifact needs a new build. For a hosted release, gate promotion on the required tests, deploy the retrieved files and verify the resulting URL. The current reports describe tests, with no runtime metrics or alert routing configured.
 
-</div>
-
+Keep the upstream exercise attribution when contributing. Include the build run ID and the downstream download result for changes to artifact handling. [Original exercise](https://github.com/Donaldodan/skills-workflow-artifacts/issues/1) · [MIT license](LICENSE)
